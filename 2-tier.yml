@@ -1,0 +1,62 @@
+---
+# ---------------- App Server ----------------
+- name: installation and deployment on app server
+  hosts: appserver
+  become: yes
+
+  vars:
+    package_name:
+      - nginx
+      - php
+      - php-fpm
+    services:
+      - nginx
+      - php-fpm
+    web_file_path: /usr/share/nginx/html/index.php
+
+  tasks:
+    - name: install nginx and php
+      ansible.builtin.dnf:
+        name: "{{ package_name }}"
+        state: present
+
+    - name: start and enable services
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: started
+        enabled: yes
+      loop: "{{ services }}"
+
+    - name: deployment of web files
+      ansible.builtin.copy:
+        dest: "{{ web_file_path }}"
+        content: |
+          <?php
+          phpinfo();
+          ?>
+
+# ---------------- DB Server ----------------
+- name: installation and configuration of db server
+  hosts: dbserver
+  become: yes
+
+  vars:
+    package_name: mariadb105-server
+    services: mariadb
+    db_name: php_testdb
+
+  tasks:
+    - name: install mariadb
+      ansible.builtin.dnf:
+        name: "{{ package_name }}"
+        state: present
+
+    - name: start and enable mariadb service
+      ansible.builtin.systemd_service:
+        name: "{{ services }}"
+        state: started
+        enabled: yes
+
+    - name: create a database
+      ansible.builtin.shell: |
+        mysql -u root -e "CREATE DATABASE IF NOT EXISTS {{ db_name }};"
